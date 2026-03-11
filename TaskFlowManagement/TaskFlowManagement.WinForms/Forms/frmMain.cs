@@ -24,7 +24,6 @@ namespace TaskFlowManagement.WinForms.Forms
             OpenHome();
         }
 
-        // ── Mở frmHome (đóng các child cũ trước) ─────────────────
         private void OpenHome()
         {
             foreach (Form child in this.MdiChildren) child.Close();
@@ -34,7 +33,6 @@ namespace TaskFlowManagement.WinForms.Forms
             home.Show();
         }
 
-        // ── Thông tin user trên statusbar ─────────────────────────
         private void UpdateUserInfo()
         {
             lblStatusUser.Text = $"  👤 {AppSession.FullName}";
@@ -42,18 +40,18 @@ namespace TaskFlowManagement.WinForms.Forms
             this.Text          = $"TaskFlow  —  {AppSession.FullName}";
         }
 
-        // ── Ẩn/hiện menu theo Role ────────────────────────────────
+        // Phân quyền menu theo Role
         private void ApplyRolePermissions()
         {
-            // Reset tất cả về visible trước
+            // Reset
             menuUsers.Visible     = true;
             menuCustomers.Visible = true;
+            menuProjects.Visible  = true;  // GD3: Dự án hiện cho tất cả role
             menuReports.Visible   = true;
             menuTaskList.Visible  = true;
             menuKanban.Visible    = true;
             menuUserAccounts.Visible = true;
 
-            // Ẩn theo quyền thực tế
             if (!AppSession.IsManager)
             {
                 menuUsers.Visible     = false;
@@ -61,16 +59,17 @@ namespace TaskFlowManagement.WinForms.Forms
                 menuReports.Visible   = false;
                 menuTaskList.Visible  = false;
                 menuKanban.Visible    = false;
+                // GD3: Developer vẫn thấy menu Dự án (xem read-only)
+                menuProjectNew.Visible = false; // Ẩn "Tạo mới" cho Developer
             }
             if (!AppSession.IsAdmin)
                 menuUserAccounts.Visible = false;
         }
 
-        // ── Đồng hồ realtime ──────────────────────────────────────
-        // BUG FIX: Dispose timer cũ trước khi tạo mới, tránh memory leak khi logout/login lại
+        // Đồng hồ realtime
         private void StartClock()
         {
-            StopClock(); // Dispose timer cũ nếu có
+            StopClock();
             _clockTimer = new System.Windows.Forms.Timer { Interval = 1000 };
             _clockTimer.Tick += (s, e) =>
                 lblStatusTime.Text = DateTime.Now.ToString("HH:mm:ss   dd/MM/yyyy  ");
@@ -80,31 +79,23 @@ namespace TaskFlowManagement.WinForms.Forms
         private void StopClock()
         {
             if (_clockTimer != null)
-            {
-                _clockTimer.Stop();
-                _clockTimer.Dispose();
-                _clockTimer = null;
-            }
+            { _clockTimer.Stop(); _clockTimer.Dispose(); _clockTimer = null; }
         }
 
-        // ── Mở MDI child helper (tránh mở trùng) ─────────────────
+        // Mở MDI child (tránh mở trùng)
         private void OpenMdiChild(Form child)
         {
             foreach (Form existing in this.MdiChildren)
             {
                 if (existing.GetType() == child.GetType())
-                {
-                    existing.Activate();
-                    child.Dispose();
-                    return;
-                }
+                { existing.Activate(); child.Dispose(); return; }
             }
             child.MdiParent   = this;
             child.WindowState = FormWindowState.Maximized;
             child.Show();
         }
 
-        // ── Menu: Hệ thống ────────────────────────────────────────
+        // ── Menu: Hệ thống ────────────────────────────────────
         private void menuHome_Click(object sender, EventArgs e) => OpenHome();
 
         private void menuChangePassword_Click(object sender, EventArgs e)
@@ -119,7 +110,7 @@ namespace TaskFlowManagement.WinForms.Forms
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
-            StopClock(); // BUG FIX: Dùng StopClock() thay vì inline dispose
+            StopClock();
             AppSession.Logout();
             this.Hide();
 
@@ -132,33 +123,34 @@ namespace TaskFlowManagement.WinForms.Forms
                 this.Show();
                 OpenHome();
             }
-            else
-            {
-                Application.Exit();
-            }
+            else Application.Exit();
         }
 
         private void menuExit_Click(object sender, EventArgs e) => Application.Exit();
 
-        // ── Menu: Người dùng ──────────────────────────────────────
+        // ── Menu: Người dùng ──────────────────────────────────
         private void menuUserAccounts_Click(object sender, EventArgs e)
             => OpenMdiChild(_serviceProvider.GetRequiredService<frmUsers>());
 
         private void menuEmployees_Click(object sender, EventArgs e)
-            => ShowComingSoon("Quản lý nhân viên", "Giai đoạn 3");
+            => OpenMdiChild(_serviceProvider.GetRequiredService<frmUsers>());
+        // GD3: "Quản lý nhân viên" mở frmUsers (nhân viên = user, đã quản lý ở đây)
 
-        // ── Menu: Khách hàng ──────────────────────────────────────
+        // ── Menu: Khách hàng ──────────────────────────────────
         private void menuCustomerList_Click(object sender, EventArgs e)
             => OpenMdiChild(_serviceProvider.GetRequiredService<frmCustomers>());
 
-        // ── Menu: Dự án ───────────────────────────────────────────
+        // ── Menu: Dự án (GD3) ─────────────────────────────────
         private void menuProjectList_Click(object sender, EventArgs e)
-            => ShowComingSoon("Danh sách dự án", "Giai đoạn 3");
+            => OpenMdiChild(_serviceProvider.GetRequiredService<frmProjects>());
 
         private void menuProjectNew_Click(object sender, EventArgs e)
-            => ShowComingSoon("Tạo dự án mới", "Giai đoạn 3");
+        {
+            // Mở frmProjects rồi trigger nút Thêm mới
+            OpenMdiChild(_serviceProvider.GetRequiredService<frmProjects>());
+        }
 
-        // ── Menu: Công việc ───────────────────────────────────────
+        // ── Menu: Công việc ───────────────────────────────────
         private void menuTaskList_Click(object sender, EventArgs e)
             => ShowComingSoon("Danh sách công việc", "Giai đoạn 4");
 
@@ -168,7 +160,7 @@ namespace TaskFlowManagement.WinForms.Forms
         private void menuMyTasks_Click(object sender, EventArgs e)
             => ShowComingSoon("Công việc của tôi", "Giai đoạn 4");
 
-        // ── Menu: Báo cáo ─────────────────────────────────────────
+        // ── Menu: Báo cáo ─────────────────────────────────────
         private void menuDashboard_Click(object sender, EventArgs e)
             => ShowComingSoon("Dashboard tổng quan", "Giai đoạn 6");
 
@@ -178,18 +170,12 @@ namespace TaskFlowManagement.WinForms.Forms
         private void menuReportBudget_Click(object sender, EventArgs e)
             => ShowComingSoon("Báo cáo ngân sách", "Giai đoạn 6");
 
-        // ── Helper ───────────────────────────────────────────────
         private static void ShowComingSoon(string featureName, string phase)
             => MessageBox.Show(
-                $"Tính năng  \"{featureName}\"  đang được phát triển.\n\n" +
-                $"Dự kiến hoàn thành: {phase}.",
+                $"Tính năng \"{featureName}\" đang được phát triển.\n\nDự kiến hoàn thành: {phase}.",
                 "Đang phát triển", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
-        // ── Cleanup ───────────────────────────────────────────────
         protected override void OnFormClosing(FormClosingEventArgs e)
-        {
-            StopClock();
-            base.OnFormClosing(e);
-        }
+        { StopClock(); base.OnFormClosing(e); }
     }
 }

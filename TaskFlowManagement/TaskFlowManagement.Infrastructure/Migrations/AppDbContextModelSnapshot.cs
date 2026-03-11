@@ -355,6 +355,10 @@ namespace TaskFlowManagement.Infrastructure.Migrations
                         .HasMaxLength(7)
                         .HasColumnType("nvarchar(7)");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
                     b.Property<byte>("DisplayOrder")
                         .HasColumnType("tinyint");
 
@@ -437,7 +441,16 @@ namespace TaskFlowManagement.Infrastructure.Migrations
                     b.Property<int>("ProjectId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("Reviewer1Id")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Reviewer2Id")
+                        .HasColumnType("int");
+
                     b.Property<int>("StatusId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TesterId")
                         .HasColumnType("int");
 
                     b.Property<string>("Title")
@@ -471,8 +484,17 @@ namespace TaskFlowManagement.Infrastructure.Migrations
                     b.HasIndex("ProjectId")
                         .HasDatabaseName("IX_TaskItems_ProjectId");
 
+                    b.HasIndex("Reviewer1Id")
+                        .HasDatabaseName("IX_TaskItems_Reviewer1Id");
+
+                    b.HasIndex("Reviewer2Id")
+                        .HasDatabaseName("IX_TaskItems_Reviewer2Id");
+
                     b.HasIndex("StatusId")
                         .HasDatabaseName("IX_TaskItems_StatusId");
+
+                    b.HasIndex("TesterId")
+                        .HasDatabaseName("IX_TaskItems_TesterId");
 
                     b.HasIndex("ProjectId", "StatusId")
                         .HasDatabaseName("IX_TaskItems_ProjectId_StatusId");
@@ -696,11 +718,26 @@ namespace TaskFlowManagement.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("TaskFlowManagement.Core.Entities.User", "Reviewer1")
+                        .WithMany("Review1Tasks")
+                        .HasForeignKey("Reviewer1Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("TaskFlowManagement.Core.Entities.User", "Reviewer2")
+                        .WithMany("Review2Tasks")
+                        .HasForeignKey("Reviewer2Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("TaskFlowManagement.Core.Entities.Status", "Status")
                         .WithMany("TaskItems")
                         .HasForeignKey("StatusId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("TaskFlowManagement.Core.Entities.User", "Tester")
+                        .WithMany("TesterTasks")
+                        .HasForeignKey("TesterId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("AssignedTo");
 
@@ -714,7 +751,13 @@ namespace TaskFlowManagement.Infrastructure.Migrations
 
                     b.Navigation("Project");
 
+                    b.Navigation("Reviewer1");
+
+                    b.Navigation("Reviewer2");
+
                     b.Navigation("Status");
+
+                    b.Navigation("Tester");
                 });
 
             modelBuilder.Entity("TaskFlowManagement.Core.Entities.TaskTag", b =>
@@ -818,6 +861,12 @@ namespace TaskFlowManagement.Infrastructure.Migrations
                     b.Navigation("OwnedProjects");
 
                     b.Navigation("ProjectMemberships");
+
+                    b.Navigation("Review1Tasks");
+
+                    b.Navigation("Review2Tasks");
+
+                    b.Navigation("TesterTasks");
 
                     b.Navigation("UserRoles");
                 });

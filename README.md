@@ -13,7 +13,7 @@
 | **MSSV** | DTH235712 |
 | **Lớp** | DH24TH2 |
 | **Năm học** | 2025 – 2026 |
-| **Tiến độ** | Giai đoạn 1 ✅  Giai đoạn 2 ✅  (2 / 10 hoàn thành) |
+| **Tiến độ** | Giai đoạn 1 ✅  Giai đoạn 2 ✅  Giai đoạn 3 ✅  (3 / 10 hoàn thành) |
 
 ---
 
@@ -142,7 +142,7 @@ Hệ thống hỗ trợ **3 vai trò**: Admin, Manager và Developer — mỗi v
 
 **UC-17: Kanban Board**
 - Cột: Todo → InProgress → InReview → Done
-- Kéo-thả task giữa các cột *(Giai đoạn 2)*
+- Kéo-thả task giữa các cột *(Giai đoạn 5)*
 
 **UC-18: Công việc của tôi (My Tasks)**
 - Developer xem riêng task được giao cho mình
@@ -156,7 +156,7 @@ Hệ thống hỗ trợ **3 vai trò**: Admin, Manager và Developer — mỗi v
 - Kéo thanh % từ 0-100
 - Tự động đánh dấu hoàn thành khi = 100%
 
-**UC-21: Bình luận & Đính kèm** *(Giai đoạn 2)*
+**UC-21: Bình luận & Đính kèm** *(Giai đoạn 7)*
 
 ---
 
@@ -259,7 +259,7 @@ btnLogin_Click()
 |------|---------|
 | `Roles` | Admin, Manager, Developer |
 | `Priorities` | Low (1), Medium (2), High (3), Critical (4) |
-| `Statuses` | Todo, InProgress, InReview, Done |
+| `Statuses` | CREATED, ASSIGNED, IN-PROGRESS, FAILED, REVIEW-1, REVIEW-2, APPROVED, IN-TEST, RESOLVED, CLOSED |
 | `Categories` | Bug, Feature, Improvement, Research, Testing |
 | `Tags` | Urgent, UI, Backend, Database, API, Security, Performance |
 
@@ -393,23 +393,33 @@ Mỗi giai đoạn có mục tiêu rõ ràng, danh sách việc cần làm và k
 
 ---
 
-### 🔲 Giai đoạn 3 — Quản lý Dự án
+### ✅ Giai đoạn 3 — Quản lý Dự án *(Đã hoàn thành)*
 
 > Mục tiêu: Manager tạo và quản lý dự án, thêm thành viên vào dự án.
 
-**Việc cần làm**
-- `frmProjects` (Manager/Admin):
-  - DataGridView danh sách dự án, lọc theo Status / Owner
-  - Form tạo/sửa dự án: tên, khách hàng, ngày bắt đầu, deadline, ngân sách, priority
-  - Đổi trạng thái: `NotStarted → InProgress → OnHold → Completed / Cancelled`
-  - Xóa dự án (chỉ khi chưa có task)
-- `frmProjectMembers` (Manager/Admin):
-  - Danh sách thành viên hiện tại của dự án
-  - Thêm developer vào dự án, gán ProjectRole
-  - Xóa thành viên: set `LeftAt = UtcNow` (không xóa thật — giữ lịch sử)
-- Developer: chỉ thấy dự án mình là thành viên (`GetByMemberAsync`)
+**Cài đặt Backend**
+- Bổ sung `IProjectRepository`: HasTasksAsync, GetMembersAsync, AddMemberAsync, RemoveMemberAsync
+- Bổ sung `IProjectService`: ChangeStatusAsync, implement AddMember/RemoveMember đầy đủ
+- `DeleteProjectAsync` kiểm tra có task trước khi xóa (bảo vệ dữ liệu)
+- Entity `TaskItem` thêm: Reviewer1Id, Reviewer2Id, TesterId (chuẩn bị workflow GD4)
+- Entity `Status` thêm Description + thay thế 4 status cũ bằng 10 status mới (workflow phần mềm)
+- `AppDbContext` thêm Fluent API cho Reviewer1/Reviewer2/Tester + 3 indexes mới
+- Migration `GD3_WorkflowStatus` cập nhật DB schema
 
-**Kết quả bàn giao:** Manager tạo/sửa/xóa dự án được, quản lý thành viên được
+**Cài đặt UI**
+- `frmProjects` (Manager/Admin + Developer read-only):
+  - DataGridView: Tên, Khách hàng, PM, Trạng thái, Thành viên, Deadline, Ngân sách
+  - Lọc theo Status, tìm kiếm theo tên/khách hàng/PM
+  - Tô màu: hoàn thành (xanh), hủy (xám italic), quá hạn (đỏ)
+  - Developer: xem read-only, double-click xem chi tiết
+- `frmProjectEdit`: Form tạo/sửa dự án, dropdown khách hàng + PM, validate deadline > ngày bắt đầu
+- `frmProjectMembers`: Thêm/xóa thành viên, gán vai trò (Developer/Tester/BA/Tech Lead), soft delete
+- Chi tiết dự án (UC-15): hiển thị info + members + task count + ngân sách
+- Menu "Dự án" kết nối cho cả 3 role, "Quản lý nhân viên" → frmUsers
+- DI Container đăng ký frmProjects
+
+**Kết quả bàn giao:** Manager tạo/sửa/xóa dự án, quản lý thành viên, Developer xem dự án mình tham gia
+
 
 ---
 
@@ -690,7 +700,7 @@ Sau khi drop → **chạy lại app** → DB tự tạo mới với BCrypt ✅
 ## 10. Cấu trúc thư mục
 
 ```
-Do-An_Giai-Doan-1/
+Do-An_Giai-Doan-3/
 ├── README.md                          ← File này
 ├── TaskFlowManagement/
 │   ├── TaskFlowManagement.sln
@@ -729,8 +739,17 @@ Do-An_Giai-Doan-1/
 │       ├── Common/
 │       │   └── AppSession.cs                ← Static session (user đang đăng nhập)
 │       └── Forms/
-│           ├── frmLogin.cs / .Designer.cs   ← Form đăng nhập
-│           └── frmMain.cs / .Designer.cs    ← MDI Container chính
+│           ├── frmLogin.cs / .Designer.cs        ← Form đăng nhập
+│           ├── frmMain.cs / .Designer.cs         ← MDI Container chính
+│           ├── frmHome.cs / .Designer.cs         ← Trang chủ (thống kê nhanh)
+│           ├── frmUsers.cs / .Designer.cs        ← Quản lý tài khoản (Admin)
+│           ├── frmUserEdit.cs / .Designer.cs     ← Thêm/sửa tài khoản
+│           ├── frmCustomers.cs / .Designer.cs    ← Quản lý khách hàng
+│           ├── frmCustomerEdit.cs / .Designer.cs ← Thêm/sửa khách hàng
+│           ├── frmChangePassword.cs / .Designer.cs ← Đổi mật khẩu
+│           ├── frmProjects.cs / .Designer.cs     ← Quản lý dự án (GD3)
+│           ├── frmProjectEdit.cs / .Designer.cs  ← Thêm/sửa dự án (GD3)
+│           └── frmProjectMembers.cs / .Designer.cs ← Thành viên dự án (GD3)
 ```
 
 ---

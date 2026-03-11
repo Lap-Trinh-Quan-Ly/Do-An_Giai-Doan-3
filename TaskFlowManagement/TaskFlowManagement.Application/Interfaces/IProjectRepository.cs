@@ -3,48 +3,40 @@ using TaskFlowManagement.Core.Entities;
 namespace TaskFlowManagement.Core.Interfaces
 {
     /// <summary>
-    /// Interface cho Project repository.
-    /// Cung cấp các query chuyên biệt ngoài CRUD cơ bản.
+    /// Repository cho Project – CRUD dự án + quản lý thành viên.
     /// </summary>
     public interface IProjectRepository : IRepository<Project>
     {
-        /// <summary>
-        /// Lấy danh sách dự án mà user là Owner/PM.
-        /// Dùng cho Manager xem dự án của mình quản lý.
-        /// </summary>
+        /// <summary>Dự án do user sở hữu (Owner/PM).</summary>
         Task<List<Project>> GetByOwnerAsync(int ownerId);
 
-        /// <summary>
-        /// Lấy danh sách dự án mà user là thành viên (ProjectMember).
-        /// Dùng cho Developer xem dự án mình tham gia.
-        /// Lọc LeftAt == null để bỏ qua thành viên đã rời dự án.
-        /// </summary>
+        /// <summary>Dự án mà user là thành viên (qua ProjectMembers, LeftAt == null).</summary>
         Task<List<Project>> GetByMemberAsync(int userId);
 
-        /// <summary>
-        /// Lấy chi tiết đầy đủ 1 dự án:
-        /// Owner, Customer, Members (kèm User), Tasks (kèm Status + AssignedTo), Expenses.
-        /// Dùng cho form chi tiết dự án – tránh lazy loading bằng cách eager load tất cả.
-        /// </summary>
+        /// <summary>Chi tiết dự án kèm Owner, Customer, Members, Tasks, Expenses.</summary>
         Task<Project?> GetWithDetailsAsync(int projectId);
 
-        /// <summary>
-        /// Lấy các dự án đang hoạt động (Status = InProgress hoặc NotStarted).
-        /// Sắp xếp theo PlannedEndDate để ưu tiên dự án gần deadline.
-        /// Dùng cho Dashboard tổng quan.
-        /// </summary>
+        /// <summary>Dự án đang hoạt động (InProgress / NotStarted), sắp theo deadline.</summary>
         Task<List<Project>> GetActiveProjectsAsync();
 
-        /// <summary>
-        /// Tính tổng chi phí thực tế của dự án từ bảng Expenses.
-        /// Dùng SumAsync trực tiếp trên DB – không load toàn bộ records về memory.
-        /// </summary>
+        /// <summary>Tổng chi phí thực tế từ bảng Expenses (SUM trên DB).</summary>
         Task<decimal> GetTotalExpenseAsync(int projectId);
 
-        /// <summary>
-        /// Cập nhật trạng thái dự án (NotStarted/InProgress/OnHold/Completed/Cancelled).
-        /// Dùng ExecuteUpdateAsync để chỉ update đúng 2 cột Status + UpdatedAt, không load entity.
-        /// </summary>
+        /// <summary>Cập nhật Status + UpdatedAt (ExecuteUpdateAsync, không load entity).</summary>
         Task UpdateStatusAsync(int projectId, string status);
+
+        // ── Giai đoạn 3: Quản lý thành viên ──────────────────
+
+        /// <summary>Kiểm tra dự án có task chưa (dùng trước khi xóa).</summary>
+        Task<bool> HasTasksAsync(int projectId);
+
+        /// <summary>Danh sách thành viên đang active (LeftAt == null) kèm thông tin User.</summary>
+        Task<List<ProjectMember>> GetMembersAsync(int projectId);
+
+        /// <summary>Thêm thành viên vào dự án.</summary>
+        Task AddMemberAsync(ProjectMember member);
+
+        /// <summary>Đánh dấu thành viên rời dự án (set LeftAt, không xóa thật).</summary>
+        Task RemoveMemberAsync(int projectId, int userId);
     }
 }

@@ -5,35 +5,28 @@ namespace TaskFlowManagement.Infrastructure.Data
 {
     /// <summary>
     /// AppDbContext – cầu nối giữa C# entities và SQL Server database.
+    /// Cấu hình quan hệ bằng Fluent API trong OnModelCreating.
     /// 
-    /// Entity Framework Core sẽ:
-    ///   - Tự động sinh ra SQL từ LINQ query
-    ///   - Quản lý connection pool
-    ///   - Apply migration để tạo/cập nhật bảng
-    ///
-    /// Cấu hình quan hệ (Fluent API) đặt trong OnModelCreating thay vì Data Annotations
-    /// để giữ entities gọn, dễ đọc.
+    /// GD3: Thêm relationships cho Reviewer1, Reviewer2, Tester trên TaskItem.
     /// </summary>
     public class AppDbContext : DbContext
     {
-        // =====================================================
-        // DbSets – mỗi property tương ứng 1 bảng trong DB
-        // =====================================================
+        // ── DbSets: mỗi property = 1 bảng trong DB ──────────
         public DbSet<User>          Users          { get; set; }
         public DbSet<Role>          Roles          { get; set; }
-        public DbSet<UserRole>      UserRoles      { get; set; } // Bảng trung gian User ↔ Role
+        public DbSet<UserRole>      UserRoles      { get; set; }
         public DbSet<Customer>      Customers      { get; set; }
         public DbSet<Project>       Projects       { get; set; }
-        public DbSet<ProjectMember> ProjectMembers { get; set; } // Bảng trung gian Project ↔ User
+        public DbSet<ProjectMember> ProjectMembers { get; set; }
         public DbSet<Expense>       Expenses       { get; set; }
-        public DbSet<Category>      Categories     { get; set; } // Lookup: phân loại task
-        public DbSet<Priority>      Priorities     { get; set; } // Lookup: mức ưu tiên
-        public DbSet<Status>        Statuses       { get; set; } // Lookup: trạng thái task
+        public DbSet<Category>      Categories     { get; set; }
+        public DbSet<Priority>      Priorities     { get; set; }
+        public DbSet<Status>        Statuses       { get; set; }
         public DbSet<TaskItem>      TaskItems      { get; set; }
         public DbSet<Comment>       Comments       { get; set; }
         public DbSet<Attachment>    Attachments    { get; set; }
         public DbSet<Tag>           Tags           { get; set; }
-        public DbSet<TaskTag>       TaskTags       { get; set; } // Bảng trung gian Task ↔ Tag
+        public DbSet<TaskTag>       TaskTags       { get; set; }
 
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
@@ -41,58 +34,40 @@ namespace TaskFlowManagement.Infrastructure.Data
         {
             base.OnModelCreating(modelBuilder);
 
-            // =====================================================
-            // COMPOSITE KEYS – khóa chính ghép cho bảng trung gian
-            // =====================================================
-
-            // UserRole: 1 user không thể có cùng 1 role 2 lần
+            // ── Composite Keys ────────────────────────────────
             modelBuilder.Entity<UserRole>()
                 .HasKey(ur => new { ur.UserId, ur.RoleId });
 
-            // TaskTag: 1 task không thể gán cùng 1 tag 2 lần
             modelBuilder.Entity<TaskTag>()
                 .HasKey(tt => new { tt.TaskItemId, tt.TagId });
 
-            // =====================================================
-            // USER RELATIONSHIPS
-            // =====================================================
-
-            // User ↔ Role (nhiều-nhiều qua UserRole)
+            // ── User Relationships ────────────────────────────
             modelBuilder.Entity<UserRole>()
                 .HasOne(ur => ur.User).WithMany(u => u.UserRoles)
                 .HasForeignKey(ur => ur.UserId)
-                .OnDelete(DeleteBehavior.Cascade); // Xóa User → xóa UserRole liên quan
+                .OnDelete(DeleteBehavior.Cascade);
 
             modelBuilder.Entity<UserRole>()
                 .HasOne(ur => ur.Role).WithMany(r => r.UserRoles)
                 .HasForeignKey(ur => ur.RoleId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            // Unique index để đảm bảo email và username không trùng
             modelBuilder.Entity<User>()
                 .HasIndex(u => u.Email).IsUnique();
             modelBuilder.Entity<User>()
                 .HasIndex(u => u.Username).IsUnique();
 
-            // =====================================================
-            // PROJECT RELATIONSHIPS
-            // =====================================================
-
-            // Project → Owner (1 User sở hữu nhiều Project)
-            // Restrict: không xóa được User nếu còn là Owner của Project
+            // ── Project Relationships ─────────────────────────
             modelBuilder.Entity<Project>()
                 .HasOne(p => p.Owner).WithMany(u => u.OwnedProjects)
                 .HasForeignKey(p => p.OwnerId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Project → Customer (1 Customer có nhiều Project)
-            // SetNull: xóa Customer thì Project.CustomerId = null (project vẫn giữ lại)
             modelBuilder.Entity<Project>()
                 .HasOne(p => p.Customer).WithMany(c => c.Projects)
                 .HasForeignKey(p => p.CustomerId)
                 .OnDelete(DeleteBehavior.SetNull);
 
-            // ProjectMember: Cascade khi xóa Project, Restrict khi xóa User
             modelBuilder.Entity<ProjectMember>()
                 .HasOne(pm => pm.Project).WithMany(p => p.Members)
                 .HasForeignKey(pm => pm.ProjectId)
@@ -103,48 +78,59 @@ namespace TaskFlowManagement.Infrastructure.Data
                 .HasForeignKey(pm => pm.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // 1 user chỉ xuất hiện 1 lần trong mỗi project (unique constraint)
             modelBuilder.Entity<ProjectMember>()
                 .HasIndex(pm => new { pm.ProjectId, pm.UserId }).IsUnique();
 
-            // =====================================================
-            // TASK RELATIONSHIPS
-            // =====================================================
+            // ── Task Relationships ────────────────────────────
 
-            // Task → CreatedBy và AssignedTo đều Restrict (không xóa User đang có task)
+            // Người tạo task
             modelBuilder.Entity<TaskItem>()
                 .HasOne(t => t.CreatedBy).WithMany(u => u.CreatedTasks)
                 .HasForeignKey(t => t.CreatedById)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            // Người được giao thực hiện
             modelBuilder.Entity<TaskItem>()
                 .HasOne(t => t.AssignedTo).WithMany(u => u.AssignedTasks)
                 .HasForeignKey(t => t.AssignedToId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Self-referencing: Task → SubTask (cây task lồng nhau)
-            // Restrict: không xóa task cha khi còn task con
+            // GD3: Reviewer lần 1 (peer review)
+            modelBuilder.Entity<TaskItem>()
+                .HasOne(t => t.Reviewer1).WithMany(u => u.Review1Tasks)
+                .HasForeignKey(t => t.Reviewer1Id)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // GD3: Reviewer lần 2 (senior review)
+            modelBuilder.Entity<TaskItem>()
+                .HasOne(t => t.Reviewer2).WithMany(u => u.Review2Tasks)
+                .HasForeignKey(t => t.Reviewer2Id)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // GD3: Tester (QA)
+            modelBuilder.Entity<TaskItem>()
+                .HasOne(t => t.Tester).WithMany(u => u.TesterTasks)
+                .HasForeignKey(t => t.TesterId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Task cha → Task con (self-referencing)
             modelBuilder.Entity<TaskItem>()
                 .HasOne(t => t.ParentTask).WithMany(t => t.SubTasks)
                 .HasForeignKey(t => t.ParentTaskId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // =====================================================
-            // EXPENSE RELATIONSHIPS
-            // =====================================================
+            // ── Expense Relationships ─────────────────────────
             modelBuilder.Entity<Expense>()
                 .HasOne(e => e.Project).WithMany(p => p.Expenses)
                 .HasForeignKey(e => e.ProjectId)
-                .OnDelete(DeleteBehavior.Cascade); // Xóa Project → xóa Expense
+                .OnDelete(DeleteBehavior.Cascade);
 
             modelBuilder.Entity<Expense>()
                 .HasOne(e => e.CreatedBy).WithMany(u => u.CreatedExpenses)
                 .HasForeignKey(e => e.CreatedById)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // =====================================================
-            // ATTACHMENT & TAG RELATIONSHIPS
-            // =====================================================
+            // ── Attachment & Tag ──────────────────────────────
             modelBuilder.Entity<Attachment>()
                 .HasOne(a => a.UploadedBy).WithMany()
                 .HasForeignKey(a => a.UploadedById)
@@ -160,68 +146,26 @@ namespace TaskFlowManagement.Infrastructure.Data
                 .HasForeignKey(tt => tt.TagId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            // =====================================================
-            // DATABASE INDEXES – TỐI ƯU QUERY PERFORMANCE
-            // Thêm index cho các cột thường xuất hiện trong WHERE/ORDER BY
-            // =====================================================
+            // ── Indexes ───────────────────────────────────────
+            modelBuilder.Entity<TaskItem>().HasIndex(t => t.ProjectId).HasDatabaseName("IX_TaskItems_ProjectId");
+            modelBuilder.Entity<TaskItem>().HasIndex(t => t.StatusId).HasDatabaseName("IX_TaskItems_StatusId");
+            modelBuilder.Entity<TaskItem>().HasIndex(t => t.PriorityId).HasDatabaseName("IX_TaskItems_PriorityId");
+            modelBuilder.Entity<TaskItem>().HasIndex(t => t.AssignedToId).HasDatabaseName("IX_TaskItems_AssignedToId");
+            modelBuilder.Entity<TaskItem>().HasIndex(t => t.DueDate).HasDatabaseName("IX_TaskItems_DueDate");
+            modelBuilder.Entity<TaskItem>().HasIndex(t => t.CreatedAt).HasDatabaseName("IX_TaskItems_CreatedAt");
+            modelBuilder.Entity<TaskItem>().HasIndex(t => new { t.ProjectId, t.StatusId }).HasDatabaseName("IX_TaskItems_ProjectId_StatusId");
 
-            // TaskItem – các cột filter phổ biến nhất
-            modelBuilder.Entity<TaskItem>()
-                .HasIndex(t => t.ProjectId)
-                .HasDatabaseName("IX_TaskItems_ProjectId");      // WHERE ProjectId = ?
+            // GD3: Index cho Reviewer/Tester queries
+            modelBuilder.Entity<TaskItem>().HasIndex(t => t.Reviewer1Id).HasDatabaseName("IX_TaskItems_Reviewer1Id");
+            modelBuilder.Entity<TaskItem>().HasIndex(t => t.Reviewer2Id).HasDatabaseName("IX_TaskItems_Reviewer2Id");
+            modelBuilder.Entity<TaskItem>().HasIndex(t => t.TesterId).HasDatabaseName("IX_TaskItems_TesterId");
 
-            modelBuilder.Entity<TaskItem>()
-                .HasIndex(t => t.StatusId)
-                .HasDatabaseName("IX_TaskItems_StatusId");       // WHERE StatusId = ? (Kanban)
-
-            modelBuilder.Entity<TaskItem>()
-                .HasIndex(t => t.PriorityId)
-                .HasDatabaseName("IX_TaskItems_PriorityId");     // WHERE PriorityId = ?
-
-            modelBuilder.Entity<TaskItem>()
-                .HasIndex(t => t.AssignedToId)
-                .HasDatabaseName("IX_TaskItems_AssignedToId");   // WHERE AssignedToId = ? (My Tasks)
-
-            modelBuilder.Entity<TaskItem>()
-                .HasIndex(t => t.DueDate)
-                .HasDatabaseName("IX_TaskItems_DueDate");        // Overdue / DueSoon query
-
-            modelBuilder.Entity<TaskItem>()
-                .HasIndex(t => t.CreatedAt)
-                .HasDatabaseName("IX_TaskItems_CreatedAt");      // ORDER BY CreatedAt DESC
-
-            // Composite index: tối ưu query filter cả project VÀ status cùng lúc (Kanban)
-            modelBuilder.Entity<TaskItem>()
-                .HasIndex(t => new { t.ProjectId, t.StatusId })
-                .HasDatabaseName("IX_TaskItems_ProjectId_StatusId");
-
-            // Project indexes
-            modelBuilder.Entity<Project>()
-                .HasIndex(p => p.OwnerId)
-                .HasDatabaseName("IX_Projects_OwnerId");         // GetByOwnerAsync
-
-            modelBuilder.Entity<Project>()
-                .HasIndex(p => p.Status)
-                .HasDatabaseName("IX_Projects_Status");          // GetActiveProjectsAsync
-
-            modelBuilder.Entity<Project>()
-                .HasIndex(p => p.CustomerId)
-                .HasDatabaseName("IX_Projects_CustomerId");      // Filter theo khách hàng
-
-            // Comment index – load nhanh bình luận của 1 task
-            modelBuilder.Entity<Comment>()
-                .HasIndex(c => c.TaskItemId)
-                .HasDatabaseName("IX_Comments_TaskItemId");
-
-            // Expense index – tính tổng chi phí theo project
-            modelBuilder.Entity<Expense>()
-                .HasIndex(e => e.ProjectId)
-                .HasDatabaseName("IX_Expenses_ProjectId");
-
-            // ProjectMember index – GetByMemberAsync
-            modelBuilder.Entity<ProjectMember>()
-                .HasIndex(pm => pm.UserId)
-                .HasDatabaseName("IX_ProjectMembers_UserId");
+            modelBuilder.Entity<Project>().HasIndex(p => p.OwnerId).HasDatabaseName("IX_Projects_OwnerId");
+            modelBuilder.Entity<Project>().HasIndex(p => p.Status).HasDatabaseName("IX_Projects_Status");
+            modelBuilder.Entity<Project>().HasIndex(p => p.CustomerId).HasDatabaseName("IX_Projects_CustomerId");
+            modelBuilder.Entity<Comment>().HasIndex(c => c.TaskItemId).HasDatabaseName("IX_Comments_TaskItemId");
+            modelBuilder.Entity<Expense>().HasIndex(e => e.ProjectId).HasDatabaseName("IX_Expenses_ProjectId");
+            modelBuilder.Entity<ProjectMember>().HasIndex(pm => pm.UserId).HasDatabaseName("IX_ProjectMembers_UserId");
         }
     }
 }
